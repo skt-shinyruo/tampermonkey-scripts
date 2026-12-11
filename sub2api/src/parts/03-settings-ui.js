@@ -169,6 +169,8 @@
         return isAdminGroupsPage();
       case FEATURE_IDS.ADMIN_USERS_PAGE_SIZE:
         return isAdminUsersPage();
+      case FEATURE_IDS.EXTRA_PAGE_SIZE:
+        return getActivePageSizeDefinition()?.featureId === FEATURE_IDS.EXTRA_PAGE_SIZE;
       case FEATURE_IDS.DASHBOARD_DATE_RANGE:
       case FEATURE_IDS.DASHBOARD_GRANULARITY:
         return isUserDashboardPage();
@@ -223,22 +225,7 @@
   }
 
   function getActivePageSizeFeatureId() {
-    if (isAdminAccountsPage()) {
-      return FEATURE_IDS.ADMIN_ACCOUNTS_PAGE_SIZE;
-    }
-    if (isAdminGroupsPage()) {
-      return FEATURE_IDS.ADMIN_GROUPS_PAGE_SIZE;
-    }
-    if (isAdminUsersPage()) {
-      return FEATURE_IDS.ADMIN_USERS_PAGE_SIZE;
-    }
-    if (isAdminUsagePage()) {
-      return FEATURE_IDS.ADMIN_USAGE_PAGE_SIZE;
-    }
-    if (isUserUsagePage()) {
-      return FEATURE_IDS.USAGE_PAGE_SIZE;
-    }
-    return null;
+    return getActivePageSizeDefinition()?.featureId || null;
   }
 
   function isActivePageSizeFeatureEnabled() {
@@ -1178,6 +1165,11 @@
         return {
           description: '管理端仪表盘 tab (/admin/dashboard)',
           title: '管理端仪表盘',
+        };
+      case SETTINGS_GROUPS.OTHER_PAGES:
+        return {
+          description: '其它带分页的页面；每个页面独立保存',
+          title: '其它页面',
         };
       default:
         return null;

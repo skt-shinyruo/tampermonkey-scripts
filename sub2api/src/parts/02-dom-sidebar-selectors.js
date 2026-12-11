@@ -462,8 +462,37 @@
     return null;
   }
 
+  function getNativePageSizeSelect() {
+    for (const label of document.querySelectorAll('label')) {
+      if (!label.textContent.includes('每页')) {
+        continue;
+      }
+      const select = label.querySelector('select');
+      if (select && select.isConnected) {
+        return select;
+      }
+    }
+    return null;
+  }
+
+  function getPageSizeControl() {
+    const definition = getActivePageSizeDefinition();
+    if (!definition) {
+      return null;
+    }
+
+    if (definition.kind === 'native') {
+      const select = getNativePageSizeSelect();
+      return select ? { element: select, type: 'native' } : null;
+    }
+
+    const button = getLabeledSelectButton(definition.kind === 'batch-image' ? '每页' : '每页:');
+    return button ? { element: button, type: 'select' } : null;
+  }
+
   function getPageSizeButton() {
-    return getLabeledSelectButton('每页:');
+    const control = getPageSizeControl();
+    return control?.type === 'select' ? control.element : null;
   }
 
   function normalizePageSizeValue(value) {
@@ -476,7 +505,13 @@
   }
 
   function getCurrentPageSizeValue() {
-    return normalizePageSizeValue(getPageSizeButton()?.textContent.trim());
+    const control = getPageSizeControl();
+    if (!control) {
+      return null;
+    }
+    return normalizePageSizeValue(
+      control.type === 'native' ? control.element.value : control.element.textContent,
+    );
   }
 
   function getSavedPageSizeValue() {
@@ -501,8 +536,11 @@
   }
 
   function isPageSizeButtonTarget(target) {
-    const pageSizeButton = getPageSizeButton();
-    return Boolean(pageSizeButton && pageSizeButton.contains(target));
+    const control = getPageSizeControl();
+    return Boolean(
+      control &&
+      (control.element === target || control.element.contains(target))
+    );
   }
 
   function markPageSizeSelectionActive() {

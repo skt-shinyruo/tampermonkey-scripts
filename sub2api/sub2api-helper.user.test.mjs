@@ -919,6 +919,32 @@ function createTestEnvironment({
     };
   }
 
+  function createNativeSelectControl({ labelText, options = [], value = '' } = {}) {
+    const label = document.createElement('label');
+    const text = document.createElement('span');
+    const select = document.createElement('select');
+
+    text.textContent = labelText;
+    select.className = 'input w-20';
+    select.value = String(value);
+
+    for (const optionValue of options) {
+      const option = document.createElement('option');
+      option.value = String(optionValue);
+      option.textContent = String(optionValue);
+      select.appendChild(option);
+    }
+
+    label.appendChild(text);
+    label.appendChild(select);
+    body.appendChild(label);
+
+    return {
+      label,
+      select,
+    };
+  }
+
   function createSelectControl({ labelText, options = [], value = '' } = {}) {
     const root = document.createElement('div');
     const label = document.createElement('span');
@@ -978,6 +1004,7 @@ function createTestEnvironment({
 
   return {
     createDatePicker,
+    createNativeSelectControl,
     createSelectControl,
     createSidebarActionButton({
       collapsed = false,
@@ -1177,8 +1204,8 @@ function createTestEnvironment({
     sendDocumentClick(target) {
       dispatchDocumentEvent('click', { target });
     },
-    sendDocumentEvent(type) {
-      dispatchDocumentEvent(type);
+    sendDocumentEvent(type, event = {}) {
+      dispatchDocumentEvent(type, event);
     },
     sendWindowEvent(type) {
       for (const handler of windowListeners.get(type) || []) {
@@ -2885,6 +2912,211 @@ test('admin users page size memory respects its feature switches', async () => {
 
   assert.equal(remountedPageSize.button.textContent, '50');
   assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-users-page-size')), '100');
+});
+
+test('other admin pages restore and store their own page size', async () => {
+  const origin = 'https://extra-page-size.sub2api.example.test';
+  const environment = createTestEnvironment({
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-audit-logs-page-size')]: '100',
+      [getScopedStorageKey(origin, 'admin-risk-control-page-size')]: '20',
+      [getScopedStorageKey(origin, 'admin-orders-page-size')]: '50',
+    },
+    origin,
+    pathname: '/admin/audit-logs',
+  });
+  const pageSize = environment.createSelectControl({
+    labelText: '每页:',
+    options: ['20', '50', '100'],
+    value: '20',
+  });
+  environment.createSidebarToggle({ collapsed: false });
+
+  vm.runInContext(source, environment.vmContext, { filename: builtScriptPath });
+  await flushMicrotasks();
+
+  assert.equal(pageSize.button.textContent, '100');
+
+  environment.sendDocumentClick(pageSize.button);
+  pageSize.button.click();
+  const option = pageSize.findOption('50');
+  environment.sendDocumentClick(option);
+  option.click();
+  await flushMicrotasks();
+
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-audit-logs-page-size')), '50');
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-risk-control-page-size')), '20');
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-orders-page-size')), '50');
+
+  environment.getMenuCommand('Sub2API Helper 设置')();
+  const group = environment
+    .findSettingsRoot()
+    .querySelector('section[data-sub2api-settings-group="other-pages"]');
+  assert.ok(group);
+  assert.ok(group.querySelector('input[data-sub2api-feature-global-switch="extra-page-size"]'));
+});
+
+test('other admin pages keep page sizes isolated across SPA navigation', async () => {
+  const origin = 'https://extra-page-size-spa.sub2api.example.test';
+  const environment = createTestEnvironment({
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-audit-logs-page-size')]: '100',
+      [getScopedStorageKey(origin, 'admin-risk-control-page-size')]: '20',
+    },
+    origin,
+    pathname: '/admin/audit-logs',
+  });
+  const auditPageSize = environment.createSelectControl({
+    labelText: '每页:',
+    options: ['20', '50', '100'],
+    value: '20',
+  });
+  environment.createSidebarToggle({ collapsed: false });
+
+  vm.runInContext(source, environment.vmContext, { filename: builtScriptPath });
+  await flushMicrotasks();
+
+  assert.equal(auditPageSize.button.textContent, '100');
+
+  environment.sendDocumentClick(auditPageSize.button);
+  auditPageSize.button.click();
+  const auditOption = auditPageSize.findOption('50');
+  environment.sendDocumentClick(auditOption);
+  auditOption.click();
+  await flushMicrotasks();
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-audit-logs-page-size')), '50');
+
+  auditPageSize.button.parentElement.remove();
+  environment.setLocation('/admin/risk-control');
+  const riskPageSize = environment.createSelectControl({
+    labelText: '每页:',
+    options: ['20', '50', '100'],
+    value: '50',
+  });
+  environment.runMutationObservers();
+  await flushMicrotasks();
+
+  assert.equal(riskPageSize.button.textContent, '20');
+
+  environment.sendDocumentClick(riskPageSize.button);
+  riskPageSize.button.click();
+  const riskOption = riskPageSize.findOption('100');
+  environment.sendDocumentClick(riskOption);
+  riskOption.click();
+  await flushMicrotasks();
+
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-risk-control-page-size')), '100');
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-audit-logs-page-size')), '50');
+
+  riskPageSize.button.parentElement.remove();
+  environment.setLocation('/admin/audit-logs');
+  const remountedAuditPageSize = environment.createSelectControl({
+    labelText: '每页:',
+    options: ['20', '50', '100'],
+    value: '100',
+  });
+  environment.runMutationObservers();
+  await flushMicrotasks();
+
+  assert.equal(remountedAuditPageSize.button.textContent, '50');
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-risk-control-page-size')), '100');
+});
+
+test('pages with upstream global page size use their own stored value', async () => {
+  const origin = 'https://channel-page-size.sub2api.example.test';
+  const environment = createTestEnvironment({
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-channels-page-size')]: '100',
+      [getScopedStorageKey(origin, 'admin-proxies-page-size')]: '50',
+    },
+    origin,
+    pathname: '/admin/channels/pricing',
+  });
+  environment.vmContext.localStorage.setItem('table-page-size', '20');
+  const pageSize = environment.createSelectControl({
+    labelText: '每页:',
+    options: ['20', '50', '100'],
+    value: '20',
+  });
+  environment.createSidebarToggle({ collapsed: false });
+
+  vm.runInContext(source, environment.vmContext, { filename: builtScriptPath });
+  await flushMicrotasks();
+
+  assert.equal(pageSize.button.textContent, '100');
+
+  environment.sendDocumentClick(pageSize.button);
+  pageSize.button.click();
+  const option = pageSize.findOption('50');
+  environment.sendDocumentClick(option);
+  option.click();
+  await flushMicrotasks();
+
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-channels-page-size')), '50');
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'admin-proxies-page-size')), '50');
+});
+
+test('batch image restores and stores its own page size', async () => {
+  const origin = 'https://batch-image-page-size.sub2api.example.test';
+  const environment = createTestEnvironment({
+    gmValues: {
+      [getScopedStorageKey(origin, 'batch-image-page-size')]: '50',
+      [getScopedStorageKey(origin, 'usage-page-size')]: '20',
+    },
+    origin,
+    pathname: '/batch-image',
+  });
+  const pageSize = environment.createSelectControl({
+    labelText: '每页',
+    options: ['20', '50', '100'],
+    value: '20',
+  });
+  environment.createSidebarToggle({ collapsed: false });
+
+  vm.runInContext(source, environment.vmContext, { filename: builtScriptPath });
+  await flushMicrotasks();
+
+  assert.equal(pageSize.button.textContent, '50');
+
+  environment.sendDocumentClick(pageSize.button);
+  pageSize.button.click();
+  const option = pageSize.findOption('100');
+  environment.sendDocumentClick(option);
+  option.click();
+  await flushMicrotasks();
+
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'batch-image-page-size')), '100');
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'usage-page-size')), '20');
+});
+
+test('user redeem restores and stores its own page size', async () => {
+  const origin = 'https://redeem-page-size.sub2api.example.test';
+  const environment = createTestEnvironment({
+    gmValues: {
+      [getScopedStorageKey(origin, 'user-redeem-page-size')]: '50',
+      [getScopedStorageKey(origin, 'usage-page-size')]: '20',
+    },
+    origin,
+    pathname: '/redeem',
+  });
+  const pageSize = environment.createNativeSelectControl({
+    labelText: '每页',
+    options: [20, 50, 100],
+    value: '20',
+  });
+  environment.createSidebarToggle({ collapsed: false });
+
+  vm.runInContext(source, environment.vmContext, { filename: builtScriptPath });
+  await flushMicrotasks();
+
+  assert.equal(pageSize.select.value, '50');
+
+  pageSize.select.value = '100';
+  environment.sendDocumentEvent('change', { target: pageSize.select });
+  await flushMicrotasks();
+
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'user-redeem-page-size')), '100');
+  assert.equal(environment.getStoredValue(getScopedStorageKey(origin, 'usage-page-size')), '20');
 });
 
 test('admin users ignores numeric filter options after the page size menu closes', async () => {

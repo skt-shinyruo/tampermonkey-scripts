@@ -5,6 +5,21 @@
   const SETTINGS_MENU_LABEL = 'Sub2API Helper 设置';
   const STORAGE_NAMES = {
     ADMIN_ACCOUNTS_PAGE_SIZE: 'admin-accounts-page-size',
+    ADMIN_ANNOUNCEMENTS_PAGE_SIZE: 'admin-announcements-page-size',
+    ADMIN_AUDIT_LOGS_PAGE_SIZE: 'admin-audit-logs-page-size',
+    ADMIN_AFFILIATES_INVITES_PAGE_SIZE: 'admin-affiliates-invites-page-size',
+    ADMIN_AFFILIATES_REBATES_PAGE_SIZE: 'admin-affiliates-rebates-page-size',
+    ADMIN_AFFILIATES_TRANSFERS_PAGE_SIZE: 'admin-affiliates-transfers-page-size',
+    ADMIN_CHANNEL_MONITOR_PAGE_SIZE: 'admin-channel-monitor-page-size',
+    ADMIN_CHANNELS_PAGE_SIZE: 'admin-channels-page-size',
+    ADMIN_ORDERS_PAGE_SIZE: 'admin-orders-page-size',
+    ADMIN_OPS_PAGE_SIZE: 'admin-ops-page-size',
+    ADMIN_PROMPT_AUDIT_PAGE_SIZE: 'admin-prompt-audit-page-size',
+    ADMIN_PROXIES_PAGE_SIZE: 'admin-proxies-page-size',
+    ADMIN_PROMO_CODES_PAGE_SIZE: 'admin-promo-codes-page-size',
+    ADMIN_REDEEM_PAGE_SIZE: 'admin-redeem-page-size',
+    ADMIN_RISK_CONTROL_PAGE_SIZE: 'admin-risk-control-page-size',
+    ADMIN_SUBSCRIPTIONS_PAGE_SIZE: 'admin-subscriptions-page-size',
     ADMIN_ACCOUNTS_FILTER_GROUP: 'admin-accounts-filter-group',
     ADMIN_ACCOUNTS_FILTER_PLATFORM: 'admin-accounts-filter-platform',
     ADMIN_ACCOUNTS_FILTER_PRIVACY: 'admin-accounts-filter-privacy',
@@ -21,9 +36,13 @@
     ADMIN_USAGE_PAGE_SIZE: 'admin-usage-page-size',
     ADMIN_USERS_PAGE_SIZE: 'admin-users-page-size',
     AUTO_REFRESH: 'auto-refresh-ms',
+    BATCH_IMAGE_PAGE_SIZE: 'batch-image-page-size',
     DASHBOARD_DATE_RANGE: 'dashboard-date-range',
     DASHBOARD_GRANULARITY: 'dashboard-granularity',
+    KEYS_PAGE_SIZE: 'keys-page-size',
     PAGE_SIZE: 'usage-page-size',
+    USER_ORDERS_PAGE_SIZE: 'user-orders-page-size',
+    USER_REDEEM_PAGE_SIZE: 'user-redeem-page-size',
     SIDEBAR_COLLAPSED: 'sidebar-collapsed',
     SIDEBAR_WIDTH_MODE: 'sidebar-width-mode',
     SIDEBAR_WIDTH_PX: 'sidebar-width-px',
@@ -87,6 +106,7 @@
     ADMIN_USAGE: 'admin-usage',
     ADMIN_USERS: 'admin-users',
     DASHBOARD: 'dashboard',
+    OTHER_PAGES: 'other-pages',
     USAGE: 'usage',
   };
   const FEATURE_IDS = {
@@ -103,6 +123,7 @@
     ADMIN_USERS_PAGE_SIZE: 'admin-users-page-size',
     DASHBOARD_DATE_RANGE: 'dashboard-date-range',
     DASHBOARD_GRANULARITY: 'dashboard-granularity',
+    EXTRA_PAGE_SIZE: 'extra-page-size',
     SIDEBAR_STATE: 'sidebar-state',
     THEME_SYNC: 'theme-sync',
     USAGE_AUTO_REFRESH: 'usage-auto-refresh',
@@ -217,6 +238,12 @@
       groupId: SETTINGS_GROUPS.ADMIN_DASHBOARD,
       id: FEATURE_IDS.ADMIN_DASHBOARD_GRANULARITY,
       label: '管理端仪表盘 tab (/admin/dashboard) - 粒度',
+    },
+    {
+      description: '记住公告、渠道、代理、兑换、订阅、审计、风控、订单、返利、提示词审计、运维、用户订单、兑换历史和批量生图等页面的每页显示数量；每个页面独立保存。',
+      groupId: SETTINGS_GROUPS.OTHER_PAGES,
+      id: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      label: '其它页面 - 每页数量',
     },
   ];
   const PAGE_THEME_STORAGE_KEY = 'theme';
@@ -593,6 +620,233 @@
     return isUserDashboardPage() || isAdminDashboardPage();
   }
 
+  function isAdminAnnouncementsPage() {
+    return location.pathname === '/admin/announcements' || location.pathname.startsWith('/admin/announcements/');
+  }
+
+  function isAdminAuditLogsPage() {
+    return location.pathname === '/admin/audit-logs' || location.pathname.startsWith('/admin/audit-logs/');
+  }
+
+  function isAdminAffiliatesInvitesPage() {
+    return location.pathname === '/admin/affiliates/invites' || location.pathname.startsWith('/admin/affiliates/invites/');
+  }
+
+  function isAdminAffiliatesRebatesPage() {
+    return location.pathname === '/admin/affiliates/rebates' || location.pathname.startsWith('/admin/affiliates/rebates/');
+  }
+
+  function isAdminAffiliatesTransfersPage() {
+    return location.pathname === '/admin/affiliates/transfers' || location.pathname.startsWith('/admin/affiliates/transfers/');
+  }
+
+  function isAdminChannelMonitorPage() {
+    return location.pathname === '/admin/channels/monitor' || location.pathname.startsWith('/admin/channels/monitor/');
+  }
+
+  function isAdminChannelsPage() {
+    return location.pathname === '/admin/channels' || location.pathname === '/admin/channels/pricing';
+  }
+
+  function isAdminOrdersPage() {
+    return location.pathname === '/admin/orders' || location.pathname === '/admin/orders/';
+  }
+
+  function isAdminOpsPage() {
+    return location.pathname === '/admin/ops' || location.pathname.startsWith('/admin/ops/');
+  }
+
+  function isAdminPromptAuditPage() {
+    return location.pathname === '/admin/prompt-audit' || location.pathname.startsWith('/admin/prompt-audit/');
+  }
+
+  function isAdminProxiesPage() {
+    return location.pathname === '/admin/proxies' || location.pathname.startsWith('/admin/proxies/');
+  }
+
+  function isAdminPromoCodesPage() {
+    return location.pathname === '/admin/promo-codes' || location.pathname.startsWith('/admin/promo-codes/');
+  }
+
+  function isAdminRedeemPage() {
+    return location.pathname === '/admin/redeem' || location.pathname.startsWith('/admin/redeem/');
+  }
+
+  function isAdminRiskControlPage() {
+    return location.pathname === '/admin/risk-control' || location.pathname.startsWith('/admin/risk-control/');
+  }
+
+  function isAdminSubscriptionsPage() {
+    return location.pathname === '/admin/subscriptions' || location.pathname.startsWith('/admin/subscriptions/');
+  }
+
+  function isBatchImagePage() {
+    return location.pathname === '/batch-image' || location.pathname.startsWith('/batch-image/');
+  }
+
+  function isKeysPage() {
+    return location.pathname === '/keys' || location.pathname.startsWith('/keys/');
+  }
+
+  function isUserOrdersPage() {
+    return location.pathname === '/orders' || location.pathname === '/orders/';
+  }
+
+  function isUserRedeemPage() {
+    return location.pathname === '/redeem' || location.pathname.startsWith('/redeem/');
+  }
+
+  const PAGE_SIZE_PAGE_DEFINITIONS = [
+    {
+      featureId: FEATURE_IDS.ADMIN_ACCOUNTS_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminAccountsPage,
+      storageName: STORAGE_NAMES.ADMIN_ACCOUNTS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.ADMIN_GROUPS_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminGroupsPage,
+      storageName: STORAGE_NAMES.ADMIN_GROUPS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.ADMIN_USERS_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminUsersPage,
+      storageName: STORAGE_NAMES.ADMIN_USERS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.ADMIN_USAGE_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminUsagePage,
+      storageName: STORAGE_NAMES.ADMIN_USAGE_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.USAGE_PAGE_SIZE,
+      kind: 'standard',
+      matches: isUserUsagePage,
+      storageName: STORAGE_NAMES.PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminAnnouncementsPage,
+      storageName: STORAGE_NAMES.ADMIN_ANNOUNCEMENTS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminAuditLogsPage,
+      storageName: STORAGE_NAMES.ADMIN_AUDIT_LOGS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminAffiliatesInvitesPage,
+      storageName: STORAGE_NAMES.ADMIN_AFFILIATES_INVITES_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminAffiliatesRebatesPage,
+      storageName: STORAGE_NAMES.ADMIN_AFFILIATES_REBATES_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminAffiliatesTransfersPage,
+      storageName: STORAGE_NAMES.ADMIN_AFFILIATES_TRANSFERS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminChannelMonitorPage,
+      storageName: STORAGE_NAMES.ADMIN_CHANNEL_MONITOR_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminChannelsPage,
+      storageName: STORAGE_NAMES.ADMIN_CHANNELS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminOrdersPage,
+      storageName: STORAGE_NAMES.ADMIN_ORDERS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminOpsPage,
+      storageName: STORAGE_NAMES.ADMIN_OPS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminPromptAuditPage,
+      storageName: STORAGE_NAMES.ADMIN_PROMPT_AUDIT_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminProxiesPage,
+      storageName: STORAGE_NAMES.ADMIN_PROXIES_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminPromoCodesPage,
+      storageName: STORAGE_NAMES.ADMIN_PROMO_CODES_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminRedeemPage,
+      storageName: STORAGE_NAMES.ADMIN_REDEEM_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminRiskControlPage,
+      storageName: STORAGE_NAMES.ADMIN_RISK_CONTROL_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isAdminSubscriptionsPage,
+      storageName: STORAGE_NAMES.ADMIN_SUBSCRIPTIONS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'batch-image',
+      matches: isBatchImagePage,
+      storageName: STORAGE_NAMES.BATCH_IMAGE_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isKeysPage,
+      storageName: STORAGE_NAMES.KEYS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'standard',
+      matches: isUserOrdersPage,
+      storageName: STORAGE_NAMES.USER_ORDERS_PAGE_SIZE,
+    },
+    {
+      featureId: FEATURE_IDS.EXTRA_PAGE_SIZE,
+      kind: 'native',
+      matches: isUserRedeemPage,
+      storageName: STORAGE_NAMES.USER_REDEEM_PAGE_SIZE,
+    },
+  ];
+
+  function getActivePageSizeDefinition() {
+    return PAGE_SIZE_PAGE_DEFINITIONS.find((definition) => definition.matches()) || null;
+  }
+
   function getActiveDateRangeStorageName() {
     if (isAdminUsagePage()) {
       return STORAGE_NAMES.ADMIN_USAGE_DATE_RANGE;
@@ -610,22 +864,7 @@
   }
 
   function getActivePageSizeStorageName() {
-    if (isAdminAccountsPage()) {
-      return STORAGE_NAMES.ADMIN_ACCOUNTS_PAGE_SIZE;
-    }
-    if (isAdminGroupsPage()) {
-      return STORAGE_NAMES.ADMIN_GROUPS_PAGE_SIZE;
-    }
-    if (isAdminUsersPage()) {
-      return STORAGE_NAMES.ADMIN_USERS_PAGE_SIZE;
-    }
-    if (isAdminUsagePage()) {
-      return STORAGE_NAMES.ADMIN_USAGE_PAGE_SIZE;
-    }
-    if (isUserUsagePage()) {
-      return STORAGE_NAMES.PAGE_SIZE;
-    }
-    return null;
+    return getActivePageSizeDefinition()?.storageName || null;
   }
 
   function getSavedRangeForCurrentPage() {

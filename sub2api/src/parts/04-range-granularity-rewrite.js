@@ -642,16 +642,23 @@
     pageSizeRestoreInFlight = true;
 
     try {
-      const pageSizeButton = await waitFor(getPageSizeButton);
+      const control = getPageSizeControl();
       if (
-        !pageSizeButton ||
+        !control ||
         !isCurrentRestore() ||
         getCurrentPageSizeValue() === savedPageSize
       ) {
         return false;
       }
 
-      pageSizeButton.click();
+      if (control.type === 'native') {
+        control.element.value = savedPageSize;
+        control.element.dispatchEvent(new Event('change', { bubbles: true }));
+        setStorageValue(storageName, savedPageSize);
+        return true;
+      }
+
+      control.element.click();
       const targetOption = await waitFor(() =>
         [...document.querySelectorAll('[role="option"]')].find(
           (option) => option.textContent.trim() === savedPageSize,

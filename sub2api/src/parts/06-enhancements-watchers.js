@@ -44,6 +44,7 @@
       stopAutoRefresh();
       closeAutoRefreshMenu();
       stopAccountHitRateSchedule();
+      await restoreSavedPageSize();
       return;
     }
 
@@ -227,6 +228,33 @@
       },
       true,
     );
+
+    document.addEventListener(
+      'change',
+      (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) {
+          return;
+        }
+
+        const control = getPageSizeControl();
+        if (!control || control.type !== 'native' || control.element !== target) {
+          return;
+        }
+        if (!isActivePageSizeFeatureEnabled()) {
+          return;
+        }
+
+        const value = normalizePageSizeValue(control.element.value);
+        if (!value) {
+          return;
+        }
+
+        setSavedPageSizeValue(value);
+        clearPageSizeSelectionActive();
+      },
+      true,
+    );
     clickHooksInstalled = true;
   }
 
@@ -354,8 +382,8 @@
         await restoreSavedAdminAccountsFilters();
       }
       handlePageSizeValueChange();
-      if (isAdminAccountsPage() || isAdminGroupsPage() || isAdminUsersPage()) {
-        restoreSavedPageSize();
+      if (getActivePageSizeStorageName()) {
+        await restoreSavedPageSize();
       }
       handleGranularityValueChange();
       scheduleUsageTableEnhancement();
