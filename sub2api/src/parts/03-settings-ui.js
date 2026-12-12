@@ -171,6 +171,8 @@
         return isAdminUsersPage();
       case FEATURE_IDS.EXTRA_PAGE_SIZE:
         return getActivePageSizeDefinition()?.featureId === FEATURE_IDS.EXTRA_PAGE_SIZE;
+      case FEATURE_IDS.PAGE_NUMBER_MEMORY:
+        return Boolean(getActivePageNumberDefinition());
       case FEATURE_IDS.DASHBOARD_DATE_RANGE:
       case FEATURE_IDS.DASHBOARD_GRANULARITY:
         return isUserDashboardPage();

@@ -124,6 +124,7 @@
     DASHBOARD_DATE_RANGE: 'dashboard-date-range',
     DASHBOARD_GRANULARITY: 'dashboard-granularity',
     EXTRA_PAGE_SIZE: 'extra-page-size',
+    PAGE_NUMBER_MEMORY: 'page-number-memory',
     SIDEBAR_STATE: 'sidebar-state',
     THEME_SYNC: 'theme-sync',
     USAGE_AUTO_REFRESH: 'usage-auto-refresh',
@@ -136,6 +137,11 @@
       description: '记住并恢复侧边栏收起或展开状态。',
       id: FEATURE_IDS.SIDEBAR_STATE,
       label: '侧边栏状态记忆',
+    },
+    {
+      description: '记住每个页面主表的当前页码；筛选、排序、日期范围或每页数量变化时回到第 1 页。',
+      id: FEATURE_IDS.PAGE_NUMBER_MEMORY,
+      label: '当前页码记忆',
     },
     {
       description: '记住 /usage tab 的日期范围，并同步改写使用记录请求。',
@@ -290,6 +296,41 @@
     RESUMING: 'resuming',
   };
   const PAGE_SIZE_OPTIONS = ['10', '20', '50', '100', '200', '500'];
+  const PAGE_NUMBER_API_PATHS = {
+    [STORAGE_NAMES.ADMIN_ACCOUNTS_PAGE_SIZE]: '/api/v1/admin/accounts',
+    [STORAGE_NAMES.ADMIN_ANNOUNCEMENTS_PAGE_SIZE]: '/api/v1/admin/announcements',
+    [STORAGE_NAMES.ADMIN_AUDIT_LOGS_PAGE_SIZE]: '/api/v1/admin/audit-logs',
+    [STORAGE_NAMES.ADMIN_AFFILIATES_INVITES_PAGE_SIZE]: '/api/v1/admin/affiliates/invites',
+    [STORAGE_NAMES.ADMIN_AFFILIATES_REBATES_PAGE_SIZE]: '/api/v1/admin/affiliates/rebates',
+    [STORAGE_NAMES.ADMIN_AFFILIATES_TRANSFERS_PAGE_SIZE]: '/api/v1/admin/affiliates/transfers',
+    [STORAGE_NAMES.ADMIN_CHANNEL_MONITOR_PAGE_SIZE]: '/api/v1/admin/channel-monitors',
+    [STORAGE_NAMES.ADMIN_CHANNELS_PAGE_SIZE]: '/api/v1/admin/channels',
+    [STORAGE_NAMES.ADMIN_GROUPS_PAGE_SIZE]: '/api/v1/admin/groups',
+    [STORAGE_NAMES.ADMIN_ORDERS_PAGE_SIZE]: '/api/v1/admin/payment/orders',
+    [STORAGE_NAMES.ADMIN_OPS_PAGE_SIZE]: '/api/v1/admin/ops/system-logs',
+    [STORAGE_NAMES.ADMIN_PROMPT_AUDIT_PAGE_SIZE]: '/api/v1/admin/prompt-audit/events',
+    [STORAGE_NAMES.ADMIN_PROXIES_PAGE_SIZE]: '/api/v1/admin/proxies',
+    [STORAGE_NAMES.ADMIN_PROMO_CODES_PAGE_SIZE]: '/api/v1/admin/promo-codes',
+    [STORAGE_NAMES.ADMIN_REDEEM_PAGE_SIZE]: '/api/v1/admin/redeem-codes',
+    [STORAGE_NAMES.ADMIN_RISK_CONTROL_PAGE_SIZE]: '/api/v1/admin/risk-control/logs',
+    [STORAGE_NAMES.ADMIN_SUBSCRIPTIONS_PAGE_SIZE]: '/api/v1/admin/subscriptions',
+    [STORAGE_NAMES.ADMIN_USAGE_PAGE_SIZE]: '/api/v1/admin/usage',
+    [STORAGE_NAMES.ADMIN_USERS_PAGE_SIZE]: '/api/v1/admin/users',
+    [STORAGE_NAMES.KEYS_PAGE_SIZE]: '/api/v1/keys',
+    [STORAGE_NAMES.PAGE_SIZE]: '/api/v1/usage',
+    [STORAGE_NAMES.USER_ORDERS_PAGE_SIZE]: '/api/v1/payment/orders/my',
+  };
+  const PAGE_NUMBER_API_PATH_SET = new Set(Object.values(PAGE_NUMBER_API_PATHS));
+  const PAGE_NUMBER_IGNORED_QUERY_KEYS = new Set([
+    'page',
+    '_',
+    't',
+    'timestamp',
+    'cache_bust',
+    'no_cache',
+  ]);
+  const PAGE_NUMBER_RESTORE_DELAY_MS = 150;
+  const PAGE_NUMBER_RESTORE_TIMEOUT_MS = 3000;
   const ADMIN_ACCOUNTS_FILTERS = [
     {
       defaultLabel: '全部平台',
@@ -865,6 +906,33 @@
 
   function getActivePageSizeStorageName() {
     return getActivePageSizeDefinition()?.storageName || null;
+  }
+
+  function getPageNumberStorageName(definition) {
+    return definition?.storageName ? `${definition.storageName}-page-number` : null;
+  }
+
+  function getActivePageNumberDefinition() {
+    const definition = getActivePageSizeDefinition();
+    if (!definition || definition.kind !== 'standard') {
+      return null;
+    }
+    const apiPath = PAGE_NUMBER_API_PATHS[definition.storageName];
+    if (!apiPath) {
+      return null;
+    }
+    return {
+      ...definition,
+      apiPath,
+      pageNumberStorageName: getPageNumberStorageName(definition),
+    };
+  }
+
+  function isActivePageNumberFeatureEnabled() {
+    return Boolean(
+      getActivePageNumberDefinition() &&
+      isFeatureEnabled(FEATURE_IDS.PAGE_NUMBER_MEMORY),
+    );
   }
 
   function getSavedRangeForCurrentPage() {

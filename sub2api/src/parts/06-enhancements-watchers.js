@@ -21,6 +21,7 @@
       installAccountHitRateLinks();
       await restoreSavedAdminAccountsFilters();
       await restoreSavedPageSize();
+      schedulePageNumberRestore();
       return;
     }
 
@@ -29,6 +30,7 @@
       closeAutoRefreshMenu();
       stopAccountHitRateSchedule();
       await restoreSavedPageSize();
+      schedulePageNumberRestore();
       return;
     }
 
@@ -37,6 +39,7 @@
       closeAutoRefreshMenu();
       stopAccountHitRateSchedule();
       await restoreSavedPageSize();
+      schedulePageNumberRestore();
       return;
     }
 
@@ -45,6 +48,7 @@
       closeAutoRefreshMenu();
       stopAccountHitRateSchedule();
       await restoreSavedPageSize();
+      schedulePageNumberRestore();
       return;
     }
 
@@ -76,6 +80,7 @@
 
     await restoreSavedPageSize();
     await restoreSavedGranularity();
+    schedulePageNumberRestore();
     scheduleUsageTableEnhancement();
     if (!isUsageAutoRefreshPage()) {
       stopAutoRefresh();
@@ -215,6 +220,7 @@
             if (pageSizeStorageName && isActivePageSizeFeatureEnabled()) {
               deleteStorageValue(pageSizeStorageName);
             }
+            clearPageNumberMemoryForCurrentPage();
             return;
           }
 
@@ -385,6 +391,7 @@
       if (getActivePageSizeStorageName()) {
         await restoreSavedPageSize();
       }
+      schedulePageNumberRestore();
       handleGranularityValueChange();
       scheduleUsageTableEnhancement();
       if (isAdminAccountsPage()) {
@@ -470,6 +477,7 @@
       cancelAdminAccountsFilterRestore();
       clearPageSizeSelectionActive();
       clearAdminAccountsFilterSelectionActive();
+      ensurePageNumberRouteState();
       applyPageEnhancements();
     });
 

@@ -1246,6 +1246,137 @@ function getGlobalFeatureStorageKey(featureId) {
   return `sub2api-helper:global:feature:${featureId}:enabled`;
 }
 
+function buildPageNumberSignature(query) {
+  const ignoredKeys = new Set([
+    'page',
+    '_',
+    't',
+    'timestamp',
+    'cache_bust',
+    'no_cache',
+  ]);
+  const entries = [...new URLSearchParams(query).entries()].filter(
+    ([key]) => !ignoredKeys.has(key),
+  );
+  entries.sort(([leftKey, leftValue], [rightKey, rightValue]) => {
+    if (leftKey !== rightKey) {
+      return leftKey < rightKey ? -1 : 1;
+    }
+    if (leftValue !== rightValue) {
+      return leftValue < rightValue ? -1 : 1;
+    }
+    return 0;
+  });
+  return JSON.stringify(entries);
+}
+
+function createPageNumberPagination(
+  environment,
+  {
+    goToPage = null,
+    page = 1,
+    pageButtons = [],
+    pageSize = 20,
+    total = 100,
+  } = {},
+) {
+  const app = environment.document.createElement('div');
+  app.setAttribute('id', 'app');
+  environment.document.body.appendChild(app);
+
+  const root = environment.document.createElement('div');
+  root.className = 'pagination';
+  app.appendChild(root);
+
+  const calls = [];
+  const buttonClickCounts = new Map();
+  for (const buttonPage of pageButtons) {
+    const button = environment.document.createElement('button');
+    button.textContent = String(buttonPage);
+    button.addEventListener('click', () => {
+      buttonClickCounts.set(
+        buttonPage,
+        (buttonClickCounts.get(buttonPage) || 0) + 1,
+      );
+    });
+    root.appendChild(button);
+  }
+
+  const instance = {
+    props: { page, pageSize, total },
+    setupState: {
+      goToPage(targetPage) {
+        calls.push(targetPage);
+        if (goToPage) {
+          return goToPage(targetPage, instance);
+        }
+        instance.props.page = targetPage;
+        return undefined;
+      },
+    },
+    subTree: { children: [], el: root },
+    vnode: { el: root },
+  };
+
+  app._vnode = {
+    component: {
+      subTree: {
+        children: [{ component: instance }],
+      },
+    },
+  };
+
+  return {
+    app,
+    buttonClickCounts,
+    calls,
+    instance,
+    root,
+  };
+}
+
+async function setupPageNumberMemoryTest({
+  apiPath = '/api/v1/admin/announcements',
+  environmentOptions = {},
+  origin = 'https://page-number-memory.example.test',
+  pageButtons = [],
+  pageSizeStorageName = 'admin-announcements-page-size',
+  paginationOptions = {},
+  pathname = '/admin/announcements',
+  query = 'page=1&page_size=20&status=active',
+  total = 100,
+} = {}) {
+  const environment = createTestEnvironment({
+    origin,
+    pathname,
+    ...environmentOptions,
+  });
+  environment.createSidebarToggle({ collapsed: false });
+  const pagination = createPageNumberPagination(environment, {
+    pageButtons,
+    total,
+    ...paginationOptions,
+  });
+
+  vm.runInContext(source, environment.vmContext, { filename: builtScriptPath });
+  environment.setFetchResponse(apiPath, { items: [], total });
+  await environment.vmContext.fetch(`${origin}${apiPath}?${query}`);
+  await flushMicrotasks(200);
+
+  return {
+    apiPath,
+    environment,
+    origin,
+    pagination,
+    query,
+    signature: buildPageNumberSignature(query),
+    storageKey: getScopedStorageKey(
+      origin,
+      `${pageSizeStorageName}-page-number`,
+    ),
+  };
+}
+
 function getGlobalSettingsStorageKey(name) {
   return `sub2api-helper:global:${name}`;
 }
@@ -3502,6 +3633,7 @@ test('settings panel updates status card styles without rebuilding when all rele
 
   for (const featureId of [
     'sidebar-state',
+    'page-number-memory',
     'usage-date-range',
     'usage-granularity',
     'usage-page-size',
@@ -7366,4 +7498,326 @@ test('hit rate observer stays scoped to the accounts table and page-size lookup 
     spanScans - before <= 5,
     `cached page-size lookup must not rescan spans on every mutation (got ${spanScans - before})`,
   );
+});
+
+test('page number memory restores the saved page through the Vue Pagination instance', async () => {
+  const origin = 'https://page-number-restore.example.test';
+  const query = 'page=1&page_size=20&status=active';
+  const signature = buildPageNumberSignature(query);
+  const environmentOptions = {
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-announcements-page-size-page-number')]: {
+        page: 5,
+        signature,
+      },
+    },
+  };
+
+  const { environment, pagination, storageKey } = await setupPageNumberMemoryTest({
+    environmentOptions,
+    origin,
+    query,
+  });
+
+  assert.deepEqual(pagination.calls, [5]);
+  assert.deepEqual({ ...environment.getStoredValue(storageKey) }, { page: 5, signature });
+});
+
+test('page number memory resets to page one when the list query changes', async () => {
+  const origin = 'https://page-number-signature-reset.example.test';
+  const savedQuery = 'page=1&page_size=20&status=active';
+  const currentQuery = 'page=1&page_size=20&status=inactive';
+  const savedSignature = buildPageNumberSignature(savedQuery);
+  const currentSignature = buildPageNumberSignature(currentQuery);
+  const environmentOptions = {
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-announcements-page-size-page-number')]: {
+        page: 5,
+        signature: savedSignature,
+      },
+    },
+  };
+
+  const { environment, pagination, storageKey } = await setupPageNumberMemoryTest({
+    environmentOptions,
+    origin,
+    query: currentQuery,
+  });
+
+  assert.deepEqual(pagination.calls, []);
+  assert.deepEqual({ ...environment.getStoredValue(storageKey) }, {
+    page: 1,
+    signature: currentSignature,
+  });
+});
+
+test('page number memory clamps a stale page to the last valid page', async () => {
+  const origin = 'https://page-number-clamp.example.test';
+  const query = 'page=1&page_size=20&status=active';
+  const signature = buildPageNumberSignature(query);
+  const environmentOptions = {
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-announcements-page-size-page-number')]: {
+        page: 99,
+        signature,
+      },
+    },
+  };
+
+  const { environment, pagination, storageKey } = await setupPageNumberMemoryTest({
+    environmentOptions,
+    origin,
+    query,
+    total: 100,
+  });
+
+  assert.deepEqual(pagination.calls, [5]);
+  assert.deepEqual({ ...environment.getStoredValue(storageKey) }, { page: 5, signature });
+});
+
+test('page number memory resets to page one when the saved page exceeds a one-page result', async () => {
+  const origin = 'https://page-number-single-page.example.test';
+  const query = 'page=1&page_size=20&status=active';
+  const signature = buildPageNumberSignature(query);
+  const environmentOptions = {
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-announcements-page-size-page-number')]: {
+        page: 5,
+        signature,
+      },
+    },
+  };
+
+  const { environment, pagination, storageKey } = await setupPageNumberMemoryTest({
+    environmentOptions,
+    origin,
+    query,
+    total: 10,
+  });
+
+  assert.deepEqual(pagination.calls, []);
+  assert.deepEqual({ ...environment.getStoredValue(storageKey) }, { page: 1, signature });
+});
+
+test('page number memory respects the global feature switch', async () => {
+  const origin = 'https://page-number-feature-off.example.test';
+  const query = 'page=1&page_size=20&status=active';
+  const signature = buildPageNumberSignature(query);
+  const savedState = { page: 5, signature };
+  const environmentOptions = {
+    gmValues: {
+      [getGlobalFeatureStorageKey('page-number-memory')]: false,
+      [getScopedStorageKey(origin, 'admin-announcements-page-size-page-number')]: savedState,
+    },
+  };
+
+  const { environment, pagination, storageKey } = await setupPageNumberMemoryTest({
+    environmentOptions,
+    origin,
+    query,
+  });
+
+  assert.deepEqual(pagination.calls, []);
+  assert.deepEqual(environment.getStoredValue(storageKey), savedState);
+});
+
+test('page number memory falls back to a visible page button when goToPage throws', async () => {
+  const origin = 'https://page-number-button-fallback.example.test';
+  const query = 'page=1&page_size=20&status=active';
+  const signature = buildPageNumberSignature(query);
+  const environmentOptions = {
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-announcements-page-size-page-number')]: {
+        page: 5,
+        signature,
+      },
+    },
+  };
+
+  const { environment, pagination, storageKey } = await setupPageNumberMemoryTest({
+    environmentOptions,
+    origin,
+    pageButtons: [5],
+    paginationOptions: {
+      goToPage() {
+        throw new Error('vue instance unavailable');
+      },
+    },
+    query,
+  });
+
+  assert.deepEqual(pagination.calls, [5]);
+  assert.equal(pagination.buttonClickCounts.get(5), 1);
+  assert.deepEqual({ ...environment.getStoredValue(storageKey) }, { page: 5, signature });
+});
+
+test('page number memory degrades quietly when no Vue app is present', async () => {
+  const origin = 'https://page-number-no-vue.example.test';
+  const query = 'page=1&page_size=20&status=active';
+  const signature = buildPageNumberSignature(query);
+  const savedState = { page: 5, signature };
+  const environment = createTestEnvironment({
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-announcements-page-size-page-number')]: savedState,
+    },
+    origin,
+    pathname: '/admin/announcements',
+  });
+  environment.createSidebarToggle({ collapsed: false });
+
+  vm.runInContext(source, environment.vmContext, { filename: builtScriptPath });
+  environment.setFetchResponse('/api/v1/admin/announcements', { items: [], total: 100 });
+  await environment.vmContext.fetch(
+    `${origin}/api/v1/admin/announcements?${query}`,
+  );
+  await flushMicrotasks(400);
+
+  assert.deepEqual(
+    environment.getStoredValue(
+      getScopedStorageKey(origin, 'admin-announcements-page-size-page-number'),
+    ),
+    savedState,
+  );
+});
+
+test('page number memory stores later page changes', async () => {
+  const origin = 'https://page-number-save-change.example.test';
+  const query = 'page=1&page_size=20&status=active';
+  const signature = buildPageNumberSignature(query);
+  const environmentOptions = {
+    gmValues: {
+      [getScopedStorageKey(origin, 'admin-announcements-page-size-page-number')]: {
+        page: 5,
+        signature,
+      },
+    },
+  };
+
+  const { apiPath, environment, origin: testOrigin, storageKey } =
+    await setupPageNumberMemoryTest({
+      environmentOptions,
+      origin,
+      query,
+    });
+
+  environment.setFetchResponse(apiPath, { items: [], total: 100 });
+  await environment.vmContext.fetch(
+    `${testOrigin}${apiPath}?page=3&page_size=20&status=active`,
+  );
+  await flushMicrotasks(80);
+
+  assert.deepEqual({ ...environment.getStoredValue(storageKey) }, { page: 3, signature });
+});
+
+test('settings panel exposes page number memory with global and page switches', async () => {
+  const origin = 'https://page-number-settings.example.test';
+  const environment = createTestEnvironment({
+    origin,
+    pathname: '/admin/announcements',
+  });
+  environment.createSidebarToggle({ collapsed: false });
+
+  vm.runInContext(source, environment.vmContext, { filename: builtScriptPath });
+  await flushMicrotasks();
+  environment.getMenuCommand('Sub2API Helper 设置')();
+
+  const settingsRoot = environment.findSettingsRoot();
+  const globalSwitch = settingsRoot.querySelector(
+    'input[data-sub2api-feature-global-switch="page-number-memory"]',
+  );
+  const pageSwitch = settingsRoot.querySelector(
+    'input[data-sub2api-feature-page-switch="page-number-memory"]',
+  );
+  assert.ok(globalSwitch);
+  assert.ok(pageSwitch);
+  assert.equal(globalSwitch.checked, true);
+  assert.equal(pageSwitch.checked, true);
+});
+
+test('page number memory respects the current page feature switch', async () => {
+  const origin = 'https://page-number-page-feature-off.example.test';
+  const pathname = '/admin/announcements';
+  const query = 'page=1&page_size=20&status=active';
+  const signature = buildPageNumberSignature(query);
+  const savedState = { page: 5, signature };
+  const environmentOptions = {
+    gmValues: {
+      [getPageFeatureStorageKey(origin, pathname, 'page-number-memory')]: false,
+      [getScopedStorageKey(origin, 'admin-announcements-page-size-page-number')]: savedState,
+    },
+  };
+
+  const { environment, pagination, storageKey } = await setupPageNumberMemoryTest({
+    environmentOptions,
+    origin,
+    pathname,
+    query,
+  });
+
+  assert.deepEqual(pagination.calls, []);
+  assert.deepEqual(environment.getStoredValue(storageKey), savedState);
+});
+
+test('page number memory restores after an XHR list request', async () => {
+  const origin = 'https://page-number-xhr.example.test';
+  const query = 'page=1&page_size=20&status=active';
+  const signature = buildPageNumberSignature(query);
+  const storageKey = getScopedStorageKey(
+    origin,
+    'admin-announcements-page-size-page-number',
+  );
+  const environment = createTestEnvironment({
+    gmValues: {
+      [storageKey]: { page: 4, signature },
+    },
+    origin,
+    pathname: '/admin/announcements',
+  });
+  environment.createSidebarToggle({ collapsed: false });
+  const pagination = createPageNumberPagination(environment, {
+    page: 1,
+    pageSize: 20,
+    total: 100,
+  });
+
+  class FakeXMLHttpRequest {
+    constructor() {
+      this.listeners = new Map();
+      this.responseText = '';
+      this.status = 0;
+    }
+
+    open(method, url) {
+      this.method = method;
+      this.url = url;
+    }
+
+    addEventListener(type, listener) {
+      const listeners = this.listeners.get(type) || [];
+      listeners.push(listener);
+      this.listeners.set(type, listeners);
+    }
+
+    send() {
+      this.status = 200;
+      this.responseText = JSON.stringify({ total: 100 });
+      for (const listener of this.listeners.get('load') || []) {
+        listener.call(this);
+      }
+    }
+  }
+
+  environment.vmContext.XMLHttpRequest = FakeXMLHttpRequest;
+  vm.runInContext(source, environment.vmContext, { filename: builtScriptPath });
+
+  const xhr = new environment.vmContext.XMLHttpRequest();
+  xhr.open('GET', `/api/v1/admin/announcements?${query}`);
+  xhr.send();
+  await flushMicrotasks(200);
+
+  assert.deepEqual(pagination.calls, [4]);
+  assert.deepEqual({ ...environment.getStoredValue(storageKey) }, {
+    page: 4,
+    signature,
+  });
 });
